@@ -33,11 +33,10 @@ backend/
 
 ## 快速开始（Windows）
 
-在 `backend` 目录下打开终端（PyCharm 底部 Terminal 即可）：
+在 `backend` 目录下打开终端（PyCharm 底部 Terminal 即可），直接使用系统 Python：
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
+python --version            # 需要 3.11 及以上
 pip install -r requirements.txt
 
 copy .env.example .env
@@ -46,7 +45,7 @@ copy .env.example .env
 uvicorn main:app --reload --port 8000
 ```
 
-macOS / Linux 激活命令为 `source .venv/bin/activate`。
+> 本项目依赖直接装在系统 Python 里，不使用虚拟环境；如果以后想隔离，再改用 venv 即可。
 
 启动后：
 
