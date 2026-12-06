@@ -1,0 +1,99 @@
+"""错题的增删改查。
+
+所有接口都要求登录，且只能操作自己的数据（按 owner_id 过滤）。
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from database import get_db
+from deps import get_current_user
+from models import Mistake, User
+from schemas import MistakeCreate, MistakeOut, MistakeUpdate
+
+router = APIRouter(prefix="/api/mistakes", tags=["错题"])
+
+
+def _get_own_mistake(mistake_id: int, db: Session, user: User) -> Mistake:
+    """取一条属于当前用户的错题；不存在或不属于自己都按 404 处理。"""
+    mistake = db.get(Mistake, mistake_id)
+    if mistake is None or mistake.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="错题不存在")
+    return mistake
+
+
+@router.get("", response_model=list[MistakeOut])
+def list_mistakes(
+    subject: str | None = Query(default=None, description="按科目精确筛选"),
+    keyword: str | None = Query(default=None, description="按题目或知识点模糊搜索"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    stmt = (
+        select(Mistake)
+        .where(Mistake.owner_id == user.id)
+        .order_by(Mistake.created_at.desc())
+    )
+
+    if subject:
+        stmt = stmt.where(Mistake.subject == subject)
+
+    if keyword:
+        pattern = f"%{keyword}%"
+        stmt = stmt.where(
+            or_(Mistake.question.ilike(pattern), Mistake.topic.ilike(pattern))
+        )
+
+    return db.scalars(stmt).all()
+
+
+@router.post("", response_model=MistakeOut, status_code=status.HTTP_201_CREATED)
+def create_mistake(
+    payload: MistakeCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    mistake = Mistake(owner_id=user.id, **payload.model_dump())
+    db.add(mistake)
+    db.commit()
+    db.refresh(mistake)
+    return mistake
+
+
+@router.get("/{mistake_id}", response_model=MistakeOut)
+def get_mistake(
+    mistake_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return _get_own_mistake(mistake_id, db, user)
+
+
+@router.put("/{mistake_id}", response_model=MistakeOut)
+def update_mistake(
+    mistake_id: int,
+    payload: MistakeUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    mistake = _get_own_mistake(mistake_id, db, user)
+
+    # exclude_unset：只更新请求里真正传了的字段
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(mistake, field, value)
+
+    db.commit()
+    db.refresh(mistake)
+    return mistake
+
+
+@router.delete("/{mistake_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_mistake(
+    mistake_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    mistake = _get_own_mistake(mistake_id, db, user)
+    db.delete(mistake)
+    db.commit()
