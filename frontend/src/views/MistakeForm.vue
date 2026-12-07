@@ -1,10 +1,14 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
-import { createMistake } from '@/services/mistakeApi'
+import { createMistake, getMistake, updateMistake } from '@/services/mistakeApi'
 
+const route = useRoute()
 const router = useRouter()
+
+const mistakeId = computed(() => (route.params.id ? Number(route.params.id) : null))
+const isEdit = computed(() => mistakeId.value !== null)
 
 const form = ref({
   subject: '',
@@ -16,8 +20,32 @@ const form = ref({
   tags: '',
 })
 
+const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
+
+onMounted(async () => {
+  if (!isEdit.value) {
+    return
+  }
+  loading.value = true
+  try {
+    const item = await getMistake(mistakeId.value)
+    form.value = {
+      subject: item.subject,
+      topic: item.topic || '',
+      question: item.question,
+      wrong_answer: item.wrong_answer || '',
+      correct_answer: item.correct_answer || '',
+      note: item.note || '',
+      tags: (item.tags || []).join(', '),
+    }
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+})
 
 function splitTags(value) {
   return value
@@ -34,17 +62,23 @@ async function handleSubmit() {
     return
   }
 
+  const payload = {
+    subject: form.value.subject.trim(),
+    topic: form.value.topic.trim() || null,
+    question: form.value.question.trim(),
+    wrong_answer: form.value.wrong_answer || null,
+    correct_answer: form.value.correct_answer || null,
+    note: form.value.note || null,
+    tags: splitTags(form.value.tags),
+  }
+
   saving.value = true
   try {
-    await createMistake({
-      subject: form.value.subject.trim(),
-      topic: form.value.topic.trim() || null,
-      question: form.value.question.trim(),
-      wrong_answer: form.value.wrong_answer || null,
-      correct_answer: form.value.correct_answer || null,
-      note: form.value.note || null,
-      tags: splitTags(form.value.tags),
-    })
+    if (isEdit.value) {
+      await updateMistake(mistakeId.value, payload)
+    } else {
+      await createMistake(payload)
+    }
     router.push('/')
   } catch (e) {
     error.value = e.message
@@ -58,11 +92,13 @@ async function handleSubmit() {
   <div class="page">
     <header class="bar">
       <router-link class="back" to="/">← 返回列表</router-link>
-      <strong class="brand">新增错题</strong>
+      <strong class="brand">{{ isEdit ? '编辑错题' : '新增错题' }}</strong>
       <span class="placeholder"></span>
     </header>
 
-    <form class="content" @submit.prevent="handleSubmit">
+    <p v-if="loading" class="loading">加载中…</p>
+
+    <form v-else class="content" @submit.prevent="handleSubmit">
       <label>
         <span>科目 <em>*</em></span>
         <input v-model="form.subject" type="text" placeholder="数学 / 英语 / 计算机…" />
@@ -137,6 +173,13 @@ async function handleSubmit() {
 
 .placeholder {
   width: 60px;
+}
+
+.loading {
+  max-width: 720px;
+  margin: 40px auto;
+  padding: 0 24px;
+  color: #6b7280;
 }
 
 .content {

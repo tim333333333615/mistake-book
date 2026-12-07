@@ -18,6 +18,7 @@ export function useMistakes() {
     error.value = ''
     try {
       mistakes.value = await listMistakes(filters)
+      return mistakes.value
     } catch (e) {
       error.value = e.message
       throw e

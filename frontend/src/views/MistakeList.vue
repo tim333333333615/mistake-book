@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuth } from '@/composables/useAuth'
@@ -9,12 +9,41 @@ const router = useRouter()
 const { user, logout, restore } = useAuth()
 const { mistakes, loading, error, load, remove } = useMistakes()
 
+const keyword = ref('')
+const subject = ref('')
+const subjectOptions = ref([])
 const deletingId = ref(null)
+
+let debounceTimer = null
+
+async function refresh() {
+  try {
+    const data = await load({
+      keyword: keyword.value.trim() || undefined,
+      subject: subject.value || undefined,
+    })
+    // 没有筛选时，顺便更新科目下拉选项
+    if (!keyword.value.trim() && !subject.value) {
+      subjectOptions.value = [...new Set(data.map((item) => item.subject))].sort()
+    }
+  } catch {
+    // 错误已写进 error，页面会展示
+  }
+}
+
+watch(keyword, () => {
+  clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(refresh, 300)
+})
+
+watch(subject, refresh)
 
 onMounted(async () => {
   await restore()
-  await load()
+  await refresh()
 })
+
+onUnmounted(() => clearTimeout(debounceTimer))
 
 function handleLogout() {
   logout()
@@ -33,6 +62,10 @@ async function handleDelete(item) {
   } finally {
     deletingId.value = null
   }
+}
+
+function searchTag(tag) {
+  keyword.value = tag
 }
 
 function formatDate(value) {
@@ -57,12 +90,30 @@ function formatDate(value) {
         <router-link class="add" to="/add">＋ 新增错题</router-link>
       </div>
 
+      <div class="filters">
+        <input
+          v-model="keyword"
+          class="search"
+          type="search"
+          placeholder="搜索题目或知识点…"
+        />
+        <select v-model="subject" class="select">
+          <option value="">全部科目</option>
+          <option v-for="option in subjectOptions" :key="option" :value="option">
+            {{ option }}
+          </option>
+        </select>
+      </div>
+
       <p v-if="error" class="error">{{ error }}</p>
       <p v-else-if="loading" class="hint">加载中…</p>
 
       <div v-else-if="mistakes.length === 0" class="empty">
-        <p>还没有错题。</p>
-        <router-link class="add" to="/add">添加第一道错题</router-link>
+        <p v-if="keyword || subject">没有符合条件的错题，换个条件试试。</p>
+        <template v-else>
+          <p>还没有错题。</p>
+          <router-link class="add" to="/add">添加第一道错题</router-link>
+        </template>
       </div>
 
       <div v-else class="list">
@@ -76,10 +127,19 @@ function formatDate(value) {
           <p class="question">{{ item.question }}</p>
 
           <div v-if="item.tags && item.tags.length" class="tags">
-            <span v-for="tag in item.tags" :key="tag">#{{ tag }}</span>
+            <button
+              v-for="tag in item.tags"
+              :key="tag"
+              class="tag"
+              type="button"
+              @click="searchTag(tag)"
+            >
+              #{{ tag }}
+            </button>
           </div>
 
           <div class="actions">
+            <router-link class="edit" :to="`/edit/${item.id}`">编辑</router-link>
             <button
               class="delete"
               :disabled="deletingId === item.id"
@@ -144,7 +204,7 @@ function formatDate(value) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 h1 {
@@ -159,6 +219,34 @@ h1 {
   text-decoration: none;
   border-radius: 10px;
   padding: 10px 16px;
+  font-size: 14px;
+}
+
+.filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.search {
+  flex: 1;
+  border: 1px solid #d6dbe7;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+}
+
+.search:focus {
+  border-color: #2f5496;
+  box-shadow: 0 0 0 3px rgba(47, 84, 150, 0.15);
+}
+
+.select {
+  border: 1px solid #d6dbe7;
+  border-radius: 10px;
+  padding: 0 10px;
+  background: #fff;
   font-size: 14px;
 }
 
@@ -236,13 +324,34 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.tag {
+  border: 0;
+  background: #f0f4fb;
   color: #2f5496;
+  border-radius: 999px;
+  padding: 3px 10px;
   font-size: 13px;
+}
+
+.tag:hover {
+  background: #e3ecfa;
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
+}
+
+.edit {
+  border: 1px solid #d6dbe7;
+  color: #2f5496;
+  text-decoration: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 
 .delete {

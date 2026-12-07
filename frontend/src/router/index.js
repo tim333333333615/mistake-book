@@ -14,6 +14,11 @@ const routes = [
     component: () => import('@/views/MistakeForm.vue'),
   },
   {
+    path: '/edit/:id',
+    name: 'edit',
+    component: () => import('@/views/MistakeForm.vue'),
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('@/views/AuthView.vue'),
