@@ -26,7 +26,15 @@ def _get_own_mistake(mistake_id: int, db: Session, user: User) -> Mistake:
 @router.get("", response_model=list[MistakeOut])
 def list_mistakes(
     subject: str | None = Query(default=None, description="按科目精确筛选"),
-    keyword: str | None = Query(default=None, description="按题目或知识点模糊搜索"),
+    keyword: str | None = Query(default=None, description="按科目/题目/知识点/标签模糊搜索"),
+    weekday: int | None = Query(
+        default=None, ge=1, le=7, description="按星期几筛选：1=周一 … 7=周日（北京时间）"
+    ),
+    day: str | None = Query(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="按日期筛选，如 2026-12-07（北京时间）",
+    ),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -53,6 +61,24 @@ def list_mistakes(
                 Mistake.topic.ilike(pattern),
                 tag_match,
             )
+        )
+
+    # 按星期几筛选：SQLite 的 strftime('%w') 是 0=周日，先加 8 小时换成北京时间，
+    # 再转成 ISO 的 1=周一 … 7=周日
+    if weekday is not None:
+        stmt = stmt.where(
+            text(
+                "((cast(strftime('%w', datetime(mistakes.created_at, '+8 hours')) "
+                "as integer) + 6) % 7) + 1 = :wd"
+            ).bindparams(wd=weekday)
+        )
+
+    # 按日期筛选（北京时间）
+    if day is not None:
+        stmt = stmt.where(
+            text(
+                "date(datetime(mistakes.created_at, '+8 hours')) = :day"
+            ).bindparams(day=day)
         )
 
     return db.scalars(stmt).all()

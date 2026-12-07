@@ -3,9 +3,12 @@
 Pydantic v2 会在这里做基础校验，例如密码长度、必填字段。
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+# 北京时间；数据库里存的是 UTC，返回给前端前统一转换
+CST = timezone(timedelta(hours=8))
 
 
 class UserCreate(BaseModel):
@@ -59,3 +62,13 @@ class MistakeOut(MistakeBase):
     owner_id: int
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("created_at", "updated_at", mode="before")
+    @classmethod
+    def _to_beijing_time(cls, value):
+        """数据库里是 naive UTC，输出时转成带 +08:00 的时间，前端才能正确显示。"""
+        if isinstance(value, datetime):
+            if value.tzinfo is None:
+                value = value.replace(tzinfo=timezone.utc)
+            return value.astimezone(CST)
+        return value

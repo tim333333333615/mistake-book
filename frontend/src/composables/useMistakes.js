@@ -13,8 +13,7 @@ const loading = ref(false)
 const error = ref('')
 
 export function useMistakes() {
-  async function load(filters = {}) {
-    loading.value = true
+  async function load(filters = {}) {    loading.value = true
     error.value = ''
     try {
       mistakes.value = await listMistakes(filters)

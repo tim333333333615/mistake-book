@@ -11,8 +11,20 @@ const { mistakes, loading, error, load, remove } = useMistakes()
 
 const keyword = ref('')
 const subject = ref('')
+const weekday = ref('')
+const day = ref('')
 const subjectOptions = ref([])
 const deletingId = ref(null)
+
+const WEEKDAYS = [
+  { value: 1, label: '周一' },
+  { value: 2, label: '周二' },
+  { value: 3, label: '周三' },
+  { value: 4, label: '周四' },
+  { value: 5, label: '周五' },
+  { value: 6, label: '周六' },
+  { value: 7, label: '周日' },
+]
 
 let debounceTimer = null
 
@@ -21,6 +33,8 @@ async function refresh() {
     const data = await load({
       keyword: keyword.value.trim() || undefined,
       subject: subject.value || undefined,
+      weekday: weekday.value || undefined,
+      day: day.value || undefined,
     })
     // 没有筛选时，顺便更新科目下拉选项
     if (!keyword.value.trim() && !subject.value) {
@@ -36,7 +50,7 @@ watch(keyword, () => {
   debounceTimer = setTimeout(refresh, 300)
 })
 
-watch(subject, refresh)
+watch([subject, weekday, day], refresh)
 
 onMounted(async () => {
   await restore()
@@ -70,7 +84,9 @@ function searchTag(tag) {
 
 function formatDate(value) {
   if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
+  const date = new Date(value)
+  const weekdayLabel = date.toLocaleDateString('zh-CN', { weekday: 'short' })
+  return `${date.toLocaleString('zh-CN', { hour12: false })} · ${weekdayLabel}`
 }
 </script>
 
@@ -95,7 +111,7 @@ function formatDate(value) {
           v-model="keyword"
           class="search"
           type="search"
-          placeholder="搜索题目或知识点…"
+          placeholder="搜索科目、题目、知识点或标签…"
         />
         <select v-model="subject" class="select">
           <option value="">全部科目</option>
@@ -103,6 +119,13 @@ function formatDate(value) {
             {{ option }}
           </option>
         </select>
+        <select v-model="weekday" class="select">
+          <option value="">全部星期</option>
+          <option v-for="item in WEEKDAYS" :key="item.value" :value="item.value">
+            {{ item.label }}
+          </option>
+        </select>
+        <input v-model="day" class="date" type="date" />
       </div>
 
       <p v-if="error" class="error">{{ error }}</p>
@@ -224,12 +247,13 @@ h1 {
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 20px;
 }
 
 .search {
-  flex: 1;
+  flex: 1 1 220px;
   border: 1px solid #d6dbe7;
   border-radius: 10px;
   padding: 10px 12px;
@@ -248,6 +272,15 @@ h1 {
   padding: 0 10px;
   background: #fff;
   font-size: 14px;
+}
+
+.date {
+  border: 1px solid #d6dbe7;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  font-size: 14px;
+  outline: none;
 }
 
 .hint {

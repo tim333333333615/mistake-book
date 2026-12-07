@@ -59,7 +59,7 @@ uvicorn main:app --reload --port 8000
 | POST | `/api/auth/register` | 注册（JSON：email、password） | 否 |
 | POST | `/api/auth/login` | 登录（表单：username=邮箱、password） | 否 |
 | GET | `/api/auth/me` | 当前用户信息 | 是 |
-| GET | `/api/mistakes` | 错题列表，支持 `?subject=&keyword=` | 是 |
+| GET | `/api/mistakes` | 错题列表，支持 `?subject=&keyword=&weekday=&day=` | 是 |
 | POST | `/api/mistakes` | 新增错题 | 是 |
 | GET | `/api/mistakes/{id}` | 单条错题 | 是 |
 | PUT | `/api/mistakes/{id}` | 修改（只传要改的字段） | 是 |
