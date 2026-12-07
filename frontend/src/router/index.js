@@ -6,7 +6,12 @@ const routes = [
   {
     path: '/',
     name: 'home',
-    component: () => import('@/views/HomeView.vue'),
+    component: () => import('@/views/MistakeList.vue'),
+  },
+  {
+    path: '/add',
+    name: 'add',
+    component: () => import('@/views/MistakeForm.vue'),
   },
   {
     path: '/login',
