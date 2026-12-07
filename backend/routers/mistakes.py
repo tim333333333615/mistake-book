@@ -35,6 +35,16 @@ def list_mistakes(
         pattern=r"^\d{4}-\d{2}-\d{2}$",
         description="按日期筛选，如 2026-12-07（北京时间）",
     ),
+    start: str | None = Query(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="起始日期（含），配合 end 使用",
+    ),
+    end: str | None = Query(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="结束日期（含），配合 start 使用",
+    ),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -79,6 +89,20 @@ def list_mistakes(
             text(
                 "date(datetime(mistakes.created_at, '+8 hours')) = :day"
             ).bindparams(day=day)
+        )
+
+    if start is not None:
+        stmt = stmt.where(
+            text(
+                "date(datetime(mistakes.created_at, '+8 hours')) >= :start"
+            ).bindparams(start=start)
+        )
+
+    if end is not None:
+        stmt = stmt.where(
+            text(
+                "date(datetime(mistakes.created_at, '+8 hours')) <= :end"
+            ).bindparams(end=end)
         )
 
     return db.scalars(stmt).all()

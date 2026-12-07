@@ -2,12 +2,14 @@
 
 import { apiFetch } from '@/lib/api'
 
-export function listMistakes({ subject, keyword, weekday, day } = {}) {
+export function listMistakes({ subject, keyword, weekday, day, start, end } = {}) {
   const params = new URLSearchParams()
   if (subject) params.set('subject', subject)
   if (keyword) params.set('keyword', keyword)
   if (weekday) params.set('weekday', weekday)
   if (day) params.set('day', day)
+  if (start) params.set('start', start)
+  if (end) params.set('end', end)
   const query = params.toString()
   return apiFetch(`/api/mistakes${query ? `?${query}` : ''}`)
 }

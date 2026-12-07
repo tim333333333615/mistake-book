@@ -13,6 +13,7 @@ const keyword = ref('')
 const subject = ref('')
 const weekday = ref('')
 const day = ref('')
+const quick = ref('') // '' | 'today' | 'yesterday' | 'week'
 const subjectOptions = ref([])
 const deletingId = ref(null)
 
@@ -28,13 +29,47 @@ const WEEKDAYS = [
 
 let debounceTimer = null
 
+function localDate(offsetDays = 0) {
+  const date = new Date()
+  date.setDate(date.getDate() + offsetDays)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const dayOfMonth = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${dayOfMonth}`
+}
+
+function dateRange() {
+  if (quick.value === 'today') return { start: localDate(0), end: localDate(0) }
+  if (quick.value === 'yesterday') return { start: localDate(-1), end: localDate(-1) }
+  if (quick.value === 'week') return { start: localDate(-6), end: localDate(0) }
+  if (day.value) return { start: day.value, end: day.value }
+  return {}
+}
+
+function setQuick(value) {
+  quick.value = quick.value === value ? '' : value
+  day.value = ''
+  refresh()
+}
+
+function onDayChange() {
+  quick.value = ''
+  refresh()
+}
+
+function clearTime() {
+  quick.value = ''
+  day.value = ''
+  refresh()
+}
+
 async function refresh() {
   try {
     const data = await load({
       keyword: keyword.value.trim() || undefined,
       subject: subject.value || undefined,
       weekday: weekday.value || undefined,
-      day: day.value || undefined,
+      ...dateRange(),
     })
     // 没有筛选时，顺便更新科目下拉选项
     if (!keyword.value.trim() && !subject.value) {
@@ -50,7 +85,7 @@ watch(keyword, () => {
   debounceTimer = setTimeout(refresh, 300)
 })
 
-watch([subject, weekday, day], refresh)
+watch([subject, weekday], refresh)
 
 onMounted(async () => {
   await restore()
@@ -125,7 +160,42 @@ function formatDate(value) {
             {{ item.label }}
           </option>
         </select>
-        <input v-model="day" class="date" type="date" />
+        <input v-model="day" class="date" type="date" @change="onDayChange" />
+      </div>
+
+      <div class="quick">
+        <button
+          type="button"
+          class="chip"
+          :class="{ active: quick === 'today' }"
+          @click="setQuick('today')"
+        >
+          今天
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :class="{ active: quick === 'yesterday' }"
+          @click="setQuick('yesterday')"
+        >
+          昨天
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :class="{ active: quick === 'week' }"
+          @click="setQuick('week')"
+        >
+          最近 7 天
+        </button>
+        <button
+          v-if="quick || day"
+          type="button"
+          class="chip"
+          @click="clearTime"
+        >
+          全部时间
+        </button>
       </div>
 
       <p v-if="error" class="error">{{ error }}</p>
@@ -281,6 +351,28 @@ h1 {
   background: #fff;
   font-size: 14px;
   outline: none;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -8px 0 20px;
+}
+
+.chip {
+  border: 1px solid #d6dbe7;
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: #374151;
+}
+
+.chip.active {
+  background: #2f5496;
+  border-color: #2f5496;
+  color: #fff;
 }
 
 .hint {
