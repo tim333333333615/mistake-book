@@ -522,6 +522,11 @@ h1 {
     flex-direction: column;
   }
 
+  .search {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
   .select {
     padding: 10px;
   }
