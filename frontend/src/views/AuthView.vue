@@ -202,4 +202,18 @@ input:focus {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+@media (max-width: 480px) {
+  .auth-page {
+    padding: 16px;
+  }
+
+  .card {
+    padding: 24px 20px;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+}
 </style>

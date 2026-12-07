@@ -258,4 +258,29 @@ textarea:focus {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+@media (max-width: 640px) {
+  .bar {
+    padding: 12px 16px;
+  }
+
+  .content {
+    margin-top: 20px;
+    padding: 0 16px 48px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+  }
+
+  .actions {
+    justify-content: stretch;
+  }
+
+  .cancel,
+  .submit {
+    flex: 1;
+    text-align: center;
+  }
+}
 </style>

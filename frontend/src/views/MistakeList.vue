@@ -367,4 +367,56 @@ h1 {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+@media (max-width: 640px) {
+  .bar {
+    padding: 12px 16px;
+  }
+
+  .email {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .content {
+    padding: 20px 16px 48px;
+  }
+
+  .toolbar {
+    gap: 12px;
+  }
+
+  .add {
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+
+  .filters {
+    flex-direction: column;
+  }
+
+  .select {
+    padding: 10px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  .time {
+    font-size: 12px;
+  }
+
+  .actions {
+    justify-content: stretch;
+  }
+
+  .edit,
+  .delete {
+    flex: 1;
+    text-align: center;
+  }
+}
 </style>
