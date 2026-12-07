@@ -4,7 +4,7 @@
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -41,8 +41,17 @@ def list_mistakes(
 
     if keyword:
         pattern = f"%{keyword}%"
+        # tags 是 JSON 数组，用 SQLite 的 json_each 展开后逐项匹配
+        tag_match = text(
+            "EXISTS (SELECT 1 FROM json_each(mistakes.tags) "
+            "WHERE json_each.value LIKE :kw)"
+        ).bindparams(kw=pattern)
         stmt = stmt.where(
-            or_(Mistake.question.ilike(pattern), Mistake.topic.ilike(pattern))
+            or_(
+                Mistake.question.ilike(pattern),
+                Mistake.topic.ilike(pattern),
+                tag_match,
+            )
         )
 
     return db.scalars(stmt).all()
