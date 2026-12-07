@@ -48,6 +48,7 @@ def list_mistakes(
         ).bindparams(kw=pattern)
         stmt = stmt.where(
             or_(
+                Mistake.subject.ilike(pattern),
                 Mistake.question.ilike(pattern),
                 Mistake.topic.ilike(pattern),
                 tag_match,
