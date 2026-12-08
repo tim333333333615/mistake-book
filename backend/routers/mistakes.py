@@ -54,16 +54,25 @@ def list_mistakes(
         .order_by(Mistake.created_at.desc())
     )
 
+    dialect = db.get_bind().dialect.name
+
     if subject:
         stmt = stmt.where(Mistake.subject == subject)
 
     if keyword:
         pattern = f"%{keyword}%"
-        # tags 是 JSON 数组，用 SQLite 的 json_each 展开后逐项匹配
-        tag_match = text(
-            "EXISTS (SELECT 1 FROM json_each(mistakes.tags) "
-            "WHERE json_each.value LIKE :kw)"
-        ).bindparams(kw=pattern)
+        if dialect == "postgresql":
+            # Postgres：jsonb 数组展开成文本后逐项匹配
+            tag_match = text(
+                "EXISTS (SELECT 1 FROM jsonb_array_elements_text("
+                "mistakes.tags::jsonb) AS t(value) WHERE value LIKE :kw)"
+            ).bindparams(kw=pattern)
+        else:
+            # SQLite：json_each 展开后再匹配
+            tag_match = text(
+                "EXISTS (SELECT 1 FROM json_each(mistakes.tags) "
+                "WHERE json_each.value LIKE :kw)"
+            ).bindparams(kw=pattern)
         stmt = stmt.where(
             or_(
                 Mistake.subject.ilike(pattern),
@@ -73,37 +82,56 @@ def list_mistakes(
             )
         )
 
-    # 按星期几筛选：SQLite 的 strftime('%w') 是 0=周日，先加 8 小时换成北京时间，
-    # 再转成 ISO 的 1=周一 … 7=周日
+    # 按星期几筛选（北京时间，1=周一 … 7=周日）
     if weekday is not None:
-        stmt = stmt.where(
-            text(
+        if dialect == "postgresql":
+            condition = text(
+                "EXTRACT(ISODOW FROM "
+                "(mistakes.created_at AT TIME ZONE 'Asia/Shanghai')) = :wd"
+            ).bindparams(wd=weekday)
+        else:
+            condition = text(
                 "((cast(strftime('%w', datetime(mistakes.created_at, '+8 hours')) "
                 "as integer) + 6) % 7) + 1 = :wd"
             ).bindparams(wd=weekday)
-        )
+        stmt = stmt.where(condition)
 
     # 按日期筛选（北京时间）
     if day is not None:
-        stmt = stmt.where(
-            text(
+        if dialect == "postgresql":
+            condition = text(
+                "(mistakes.created_at AT TIME ZONE 'Asia/Shanghai')::date "
+                "= CAST(:day AS date)"
+            ).bindparams(day=day)
+        else:
+            condition = text(
                 "date(datetime(mistakes.created_at, '+8 hours')) = :day"
             ).bindparams(day=day)
-        )
+        stmt = stmt.where(condition)
 
     if start is not None:
-        stmt = stmt.where(
-            text(
+        if dialect == "postgresql":
+            condition = text(
+                "(mistakes.created_at AT TIME ZONE 'Asia/Shanghai')::date "
+                ">= CAST(:start AS date)"
+            ).bindparams(start=start)
+        else:
+            condition = text(
                 "date(datetime(mistakes.created_at, '+8 hours')) >= :start"
             ).bindparams(start=start)
-        )
+        stmt = stmt.where(condition)
 
     if end is not None:
-        stmt = stmt.where(
-            text(
+        if dialect == "postgresql":
+            condition = text(
+                "(mistakes.created_at AT TIME ZONE 'Asia/Shanghai')::date "
+                "<= CAST(:end AS date)"
+            ).bindparams(end=end)
+        else:
+            condition = text(
                 "date(datetime(mistakes.created_at, '+8 hours')) <= :end"
             ).bindparams(end=end)
-        )
+        stmt = stmt.where(condition)
 
     return db.scalars(stmt).all()
 

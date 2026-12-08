@@ -10,7 +10,16 @@ BASE_DIR = Path(__file__).resolve().parent
 # 如果存在 backend/.env 就加载它（.env 不提交到 Git）
 load_dotenv(BASE_DIR / ".env")
 
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'mistakes.db'}")
+_raw_database_url = os.getenv("DATABASE_URL", "").strip()
+if not _raw_database_url:
+    _raw_database_url = f"sqlite:///{BASE_DIR / 'mistakes.db'}"
+elif _raw_database_url.startswith("postgres://"):
+    # Neon / Render 给的是 postgres://，SQLAlchemy + psycopg3 需要这个前缀
+    _raw_database_url = "postgresql+psycopg://" + _raw_database_url[len("postgres://"):]
+elif _raw_database_url.startswith("postgresql://"):
+    _raw_database_url = "postgresql+psycopg://" + _raw_database_url[len("postgresql://"):]
+
+DATABASE_URL = _raw_database_url
 
 # 生产环境必须换成随机字符串；学习阶段有默认值也能跑
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-me-before-deploy")
