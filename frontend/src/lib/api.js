@@ -7,7 +7,8 @@
  * - 401 时清掉 token 并广播 auth:expired，由 main.js 跳登录页
  */
 
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+// 生产环境不配置时用相对路径（同源部署，由后端提供页面）
+const BASE = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'mistake_token'
 
 export function getToken() {

@@ -6,15 +6,20 @@
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 import models  # noqa: F401  导入以确保建表前模型都已注册
 from config import CORS_ORIGINS
 from database import Base, engine
 from routers import auth, mistakes
+
+# 如果打包了前端（backend/static），就由后端直接提供页面
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 @asynccontextmanager
@@ -50,4 +55,19 @@ def health():
 
 @app.get("/", include_in_schema=False)
 def root():
+    if STATIC_DIR.is_dir():
+        return FileResponse(STATIC_DIR / "index.html")
     return RedirectResponse(url="/docs")
+
+
+if STATIC_DIR.is_dir():
+    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_frontend(full_path: str):
+        candidate = (STATIC_DIR / full_path).resolve()
+        if candidate.is_file() and STATIC_DIR.resolve() in candidate.parents:
+            return FileResponse(candidate)
+        # 其余路径一律回退到 index.html，交给 Vue Router 处理
+        return FileResponse(STATIC_DIR / "index.html")
+
